@@ -8,6 +8,8 @@ a persistent operator ticket.
 
 **FastAPI · PostgreSQL 16 + pgvector · OpenAI · plain browser UI**
 
+![Support interface](docs/support-ui.png)
+
 ## Run locally
 
 Requires Docker Compose and an OpenAI API key with API billing enabled.
@@ -19,7 +21,6 @@ cd support-kb-agent
 cp .env.example .env
 # Set OPENAI_API_KEY and a random ADMIN_TOKEN in .env.
 docker compose up --build -d
-docker compose exec api python -c "from app.main import app; print(app.title)"
 ```
 
 Open [the support UI](http://localhost:8000). Expand “Управление базой знаний” to
