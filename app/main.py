@@ -57,11 +57,14 @@ def create_app(service=None, admin_token=None):
     @app.get("/api/documents/{name}", response_class=HTMLResponse)
     def source(name: str, support=Depends(backend)):
         import html
+
         content = support.store.document(name)
         if content is None:
             raise HTTPException(404, "Document not found")
-        lines = "\n".join(f'<div id="L{i}">{i:4} {html.escape(line)}</div>'
-                          for i, line in enumerate(content.splitlines(), 1))
+        lines = "\n".join(
+            f'<div id="L{i}">{i:4} {html.escape(line)}</div>'
+            for i, line in enumerate(content.splitlines(), 1)
+        )
         return f'<meta charset="utf-8"><title>{html.escape(name)}</title><pre>{lines}</pre>'
 
     @app.post("/api/ask", response_model=Reply)
@@ -69,7 +72,7 @@ def create_app(service=None, admin_token=None):
         try:
             return support.ask(question)
         except ValueError:
-            raise HTTPException(502, "Model output could not be validated")
+            raise HTTPException(502, "Model output could not be validated") from None
 
     @app.post("/api/tickets", status_code=201)
     def ticket(request: TicketRequest, support=Depends(backend)):

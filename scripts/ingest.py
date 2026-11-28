@@ -1,4 +1,5 @@
 """Run from the repository root after installing the package."""
+
 import os
 from pathlib import Path
 

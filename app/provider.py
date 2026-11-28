@@ -27,12 +27,17 @@ class Provider:
         return [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
 
     def decide(self, request: Question, passages: list[Chunk]) -> Decision:
-        payload = {"question": request.question, "context": request.context,
-                   "evidence": [chunk.model_dump() for chunk in passages]}
+        payload = {
+            "question": request.question,
+            "context": request.context,
+            "evidence": [chunk.model_dump() for chunk in passages],
+        }
         response = self.client.chat.completions.parse(
             model=self.model,
-            messages=[{"role": "system", "content": SYSTEM},
-                      {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
+            messages=[
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
             response_format=Decision,
             max_completion_tokens=2000,
         )
