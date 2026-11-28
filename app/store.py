@@ -17,8 +17,13 @@ class Store:
 
     def connect(self):
         connection = psycopg.connect(self.dsn, connect_timeout=5)
-        register_vector(connection)
-        connection.execute("SET statement_timeout = '10s'")
+        try:
+            register_vector(connection)
+            connection.execute("SET statement_timeout = '10s'")
+            connection.commit()
+        except Exception:
+            connection.close()
+            raise
         return connection
 
     def replace(self, document: Document, passages: list[Chunk], vectors: list[list[float]]):
@@ -46,6 +51,8 @@ class Store:
 
     def retrieve(self, question: str, vector: list[float], mode: str = "hybrid") -> list[Chunk]:
         with self.connect() as connection:
+            # Keep candidate IDs and fetched passages in one snapshot during reimports.
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             dense = connection.execute(
                 "SELECT id FROM chunks ORDER BY embedding <=> %s LIMIT 20", (Vector(vector),)
             ).fetchall()
