@@ -14,8 +14,15 @@ def chunks(document: Document, limit: int = 1200) -> list[Chunk]:
         if pending:
             text = "\n".join(pending)
             identity = f"{document.name}:{start}:{end}:{text}"
-            result.append(Chunk(id=hashlib.sha256(identity.encode()).hexdigest()[:24],
-                                document=document.name, text=text, start=start, end=end))
+            result.append(
+                Chunk(
+                    id=hashlib.sha256(identity.encode()).hexdigest()[:24],
+                    document=document.name,
+                    text=text,
+                    start=start,
+                    end=end,
+                )
+            )
 
     for number, line in enumerate(lines, 1):
         if not line.strip():
@@ -28,7 +35,7 @@ def chunks(document: Document, limit: int = 1200) -> list[Chunk]:
             pending = []
             start = number
         for offset in range(0, max(len(line), 1), limit):
-            fragment = line[offset:offset + limit]
+            fragment = line[offset : offset + limit]
             if offset:
                 emit(number)
                 pending = []

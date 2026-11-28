@@ -16,12 +16,16 @@ class Service:
         return len(passages)
 
     def ask(self, request: Question) -> Reply:
-        vector, = self.provider.embed([request.question])
+        (vector,) = self.provider.embed([request.question])
         passages = self.store.retrieve(request.question, vector)
         trace = ["embed_question", "hybrid_retrieval"]
         if not passages:
-            return Reply(status="handoff", message="В базе нет документов. Можно создать заявку оператору.",
-                         sources=[], trace=trace + ["empty_knowledge_base"])
+            return Reply(
+                status="handoff",
+                message="В базе нет документов. Можно создать заявку оператору.",
+                sources=[],
+                trace=trace + ["empty_knowledge_base"],
+            )
         decision = self.provider.decide(request, passages)
         trace.append("structured_generation")
         sources = []
@@ -33,13 +37,27 @@ class Service:
                 chunk = by_id.get(citation.chunk_id)
                 if chunk is None or not citation.quote.strip() or citation.quote not in chunk.text:
                     return self.invalid(trace)
-                sources.append(Source(**citation.model_dump(), document=chunk.document,
-                                      start=chunk.start, end=chunk.end,
-                                      url=f"/api/documents/{chunk.document}#L{chunk.start}"))
-        return Reply(status=decision.status, message=decision.message, sources=sources,
-                     trace=trace + ["validate_citations"])
+                sources.append(
+                    Source(
+                        **citation.model_dump(),
+                        document=chunk.document,
+                        start=chunk.start,
+                        end=chunk.end,
+                        url=f"/api/documents/{chunk.document}#L{chunk.start}",
+                    )
+                )
+        return Reply(
+            status=decision.status,
+            message=decision.message,
+            sources=sources,
+            trace=trace + ["validate_citations"],
+        )
 
     @staticmethod
     def invalid(trace) -> Reply:
-        return Reply(status="handoff", message="Не удалось проверить источники ответа. Можно создать заявку оператору.",
-                     sources=[], trace=trace + ["rejected_citation"])
+        return Reply(
+            status="handoff",
+            message="Не удалось проверить источники ответа. Можно создать заявку оператору.",
+            sources=[],
+            trace=trace + ["rejected_citation"],
+        )

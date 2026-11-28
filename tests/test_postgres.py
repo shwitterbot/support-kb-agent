@@ -1,13 +1,16 @@
 import os
 from uuid import uuid4
 
+import psycopg
 import pytest
 
 from app.chunking import chunks
 from app.models import Document, TicketRequest
 from app.store import Store
 
-pytestmark = pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Set TEST_DATABASE_URL for pgvector integration")
+pytestmark = pytest.mark.skipif(
+    not os.getenv("TEST_DATABASE_URL"), reason="Set TEST_DATABASE_URL for pgvector integration"
+)
 
 
 @pytest.fixture
@@ -46,6 +49,6 @@ def test_embedding_failure_rolls_back_whole_replacement(database, provider):
     original = Document(name="guide.md", content="Исходный документ")
     database.replace(original, chunks(original), provider.embed(["x"]))
     modified = Document(name="guide.md", content="Изменённый документ")
-    with pytest.raises(Exception):
+    with pytest.raises(psycopg.errors.DataException):
         database.replace(modified, chunks(modified), [[1, 2]])
     assert database.document("guide.md") == original.content

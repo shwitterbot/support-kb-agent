@@ -7,6 +7,7 @@ from app.models import Citation, Decision
 
 class FakeProvider:
     """Contract fixture. Never used to claim model answer quality."""
+
     def __init__(self):
         self.decision = None
         self.payload = None
@@ -17,8 +18,11 @@ class FakeProvider:
 
     def decide(self, request, passages):
         self.payload = (request, passages)
-        return self.decision or Decision(status="answer", message=passages[0].text,
-                                         citations=[Citation(chunk_id=passages[0].id, quote=passages[0].text)])
+        return self.decision or Decision(
+            status="answer",
+            message=passages[0].text,
+            citations=[Citation(chunk_id=passages[0].id, quote=passages[0].text)],
+        )
 
 
 class MemoryStore:
