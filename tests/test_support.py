@@ -110,3 +110,29 @@ def test_provider_failure_returns_retryable_response(service, provider):
     provider.embed = fail
     with TestClient(create_app(service)) as client:
         assert client.post("/api/ask", json={"question": "Сколько стоит?"}).status_code == 503
+
+
+def test_document_byte_limit_and_whitespace_validation(service):
+    with TestClient(create_app(service, admin_token="secret")) as client:
+        headers = {"Authorization": "Bearer secret"}
+        for content in ("   ", "я" * 60000):
+            assert (
+                client.post(
+                    "/api/documents", headers=headers, json={"name": "large.md", "content": content}
+                ).status_code
+                == 422
+            )
+        assert client.post("/api/ask", json={"question": "   "}).status_code == 422
+
+
+def test_context_is_used_for_retrieval(service, provider):
+    seen = []
+    original = provider.embed
+
+    def capture(texts):
+        seen.extend(texts)
+        return original(texts)
+
+    provider.embed = capture
+    service.ask(Question(question="Какая цена?", context="Тариф Solo"))
+    assert "Тариф Solo" in seen[0]
