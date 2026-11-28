@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumenCloud · Поддержка</title>
+<style>
+:root{color-scheme:light;--ink:#1d302c;--muted:#586861;--accent:#205b4b}
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+header{padding:22px 6vw;border-bottom:1px solid #d8dfd7;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+header a{color:var(--accent)}main{max-width:850px;margin:8vh auto;padding:0 24px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.15;letter-spacing:-2px;margin:0 0 20px}
+p{color:var(--muted)}label{display:block;margin:20px 0 8px}textarea,input{width:100%;padding:16px;font:inherit;border:1px solid #9aa99e;border-radius:10px;background:white}
+textarea{resize:vertical;min-height:120px}button{font:inherit;background:var(--accent);color:white;border:0;border-radius:8px;padding:12px 22px;cursor:pointer;margin-top:16px}
+button:disabled{opacity:.6;cursor:wait}button:focus-visible,a:focus-visible{outline:3px solid #a5650f;outline-offset:4px}
+#reply{margin-top:36px;border-top:1px solid #ccd7cd;padding-top:24px}
+#answer{white-space:pre-wrap;color:var(--ink)}blockquote{margin:12px 0;padding-left:18px;border-left:3px solid #9aac9b;white-space:pre-wrap}
+small{color:var(--muted)}details{margin-top:25px}summary{cursor:pointer}
+</style>
+<header><strong>LumenCloud / Поддержка</strong><a href="/docs">Документация API</a></header>
+<main>
+<h1>Чем помочь?</h1>
+<p>Задайте вопрос о тарифах, доступе или работе LumenCloud. К ответу приложим выдержки из базы знаний.</p>
+<small>Демонстрационная компания. Вопрос и найденные фрагменты отправляются в OpenAI. Используйте тестовые данные.</small>
+<form id="form">
+<label for="question">Ваш вопрос</label>
+<textarea id="question" required minlength="3" maxlength="2000" placeholder="Как восстановить доступ к аккаунту?"></textarea>
+<label for="context">Уточнение к предыдущему вопросу, если нужно</label>
+<input id="context" maxlength="2000" placeholder="Например, у меня тариф Team">
+<button id="send">Получить ответ</button>
+</form>
+<section id="reply" hidden aria-live="polite">
+<strong id="status"></strong><p id="answer"></p><div id="sources"></div>
+<button id="handoff" type="button" hidden>Создать заявку оператору</button>
+<p id="ticket"></p>
+<details><summary>Как получен ответ</summary><pre id="trace"></pre></details>
+</section>
+<details><summary>Управление базой знаний</summary>
+<form id="upload"><label for="token">Токен администратора</label><input id="token" type="password" autocomplete="off" required>
+<label for="file">Документ Markdown, до 100 КБ</label><input id="file" type="file" accept=".md" required>
+<button>Загрузить документ</button><p id="upload-status" role="status"></p></form>
+</details>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let request=null,requestId=null;
+async function api(path,body,headers={}){
+ const res=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+ if(!res.ok)throw new Error(res.status===503?"Сервис временно недоступен. Повторите позже.":"Запрос не выполнен. Проверьте данные и повторите.");
+ return res.json();
+}
+el("form").addEventListener("submit",async event=>{
+ event.preventDefault();el("send").disabled=true;el("reply").hidden=false;
+ el("answer").textContent="Ищем информацию…";el("sources").replaceChildren();el("handoff").hidden=true;el("ticket").textContent="";
+ request={question:el("question").value,context:el("context").value};requestId=crypto.randomUUID();
+ try{
+ const reply=await api("/api/ask",request);
+ el("status").textContent={answer:"Ответ по базе знаний",clarify:"Нужно уточнение",handoff:"Нужна помощь оператора"}[reply.status];
+ el("answer").textContent=reply.message;el("trace").textContent=reply.trace.join("\n");
+ for(const source of reply.sources){
+  const block=document.createElement("blockquote");block.textContent=source.quote;
+  const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener";link.textContent=source.document+" · строки "+source.start+"–"+source.end;
+  el("sources").append(block,link);
+ }
+ el("handoff").hidden=reply.status!=="handoff";
+ }catch(error){el("status").textContent="Ошибка";el("answer").textContent=error.message;}
+ finally{el("send").disabled=false;}
+});
+el("handoff").addEventListener("click",async()=>{
+ el("handoff").disabled=true;
+ try{const result=await api("/api/tickets",{...request,request_id:requestId});
+ el("ticket").textContent="Заявка "+result.id+" сохранена в очереди. Сотрудник может открыть её в панели API.";
+ el("handoff").hidden=true;
+ }catch(error){el("ticket").textContent=error.message;}
+ finally{el("handoff").disabled=false;}
+});
+el("upload").addEventListener("submit",async event=>{
+ event.preventDefault();const file=el("file").files[0];
+ if(file.size>100000){el("upload-status").textContent="Документ превышает 100 КБ.";return;}
+ try{const result=await api("/api/documents",{name:file.name,content:await file.text()},{"Authorization":"Bearer "+el("token").value});
+ el("upload-status").textContent="Документ загружен. Фрагментов: "+result.chunks;
+ }catch(error){el("upload-status").textContent=error.message;}
+});
+</script>
+</html>
