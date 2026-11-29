@@ -21,7 +21,8 @@ Markdown uploads are validated JSON with a safe filename and bounded text length
 Embeddings are computed before opening the replace transaction. A per-document
 advisory transaction lock serializes concurrent imports. A failed vector insert
 rolls back the document and all chunk changes together. Repeat imports replace
-the previous chunk set. Do not change embedding models without reindexing.
+the previous chunk set. Retrieval uses a repeatable-read snapshot so candidate
+IDs and fetched passages stay consistent during a concurrent reimport. Do not change embedding models without reindexing.
 
 For this small KB the vector search is exact. An approximate HNSW index would need
 a measured corpus size and latency requirement before adding recall tradeoffs.
@@ -52,3 +53,6 @@ Provider and database errors yield 503. Invalid model structures yield 502.
 Bad or missing citations yield a handoff suggestion. Neither an infrastructure
 failure nor a handoff suggestion creates a ticket automatically. The health route
 is a liveness check. It does not validate DB or provider readiness.
+
+Source URLs show the latest document revision. Reimporting a document can move
+its lines, so previously displayed links should be rechecked after an update.
