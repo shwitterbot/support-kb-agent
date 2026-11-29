@@ -52,3 +52,33 @@ def test_embedding_failure_rolls_back_whole_replacement(database, provider):
     with pytest.raises(psycopg.errors.DataException):
         database.replace(modified, chunks(modified), [[1, 2]])
     assert database.document("guide.md") == original.content
+
+
+def test_search_keeps_one_snapshot_during_concurrent_reimport(database, provider, monkeypatch):
+    from contextlib import contextmanager
+
+    document = Document(name="guide.md", content="Старая политика возврата")
+    replacement = Document(name="guide.md", content="Новая политика возврата")
+    vectors = provider.embed(["one"])
+    database.replace(document, chunks(document), vectors)
+    original_connect = database.connect
+
+    class Hook:
+        def __init__(self, connection):
+            self.connection = connection
+
+        def execute(self, sql, params=None):
+            cursor = self.connection.execute(sql, params)
+            if sql.startswith("SELECT id FROM chunks ORDER BY"):
+                database.replace(replacement, chunks(replacement), vectors)
+            return cursor
+
+    @contextmanager
+    def instrumented():
+        with original_connect() as connection:
+            yield Hook(connection)
+
+    monkeypatch.setattr(database, "connect", instrumented)
+    result = database.retrieve("политика возврата", vectors[0])
+    assert result[0].text == document.content
+    assert database.document("guide.md") == replacement.content

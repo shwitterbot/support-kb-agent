@@ -16,8 +16,9 @@ class Service:
         return len(passages)
 
     def ask(self, request: Question) -> Reply:
-        (vector,) = self.provider.embed([request.question])
-        passages = self.store.retrieve(request.question, vector)
+        query = f"{request.question}\n{request.context}".strip()
+        (vector,) = self.provider.embed([query])
+        passages = self.store.retrieve(query, vector)
         trace = ["embed_question", "hybrid_retrieval"]
         if not passages:
             return Reply(
